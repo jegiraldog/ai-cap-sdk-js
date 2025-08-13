@@ -32,3 +32,7 @@ mta_archives/
 
 # @cap-js/cds-typer
 @cds-models
+
+# PDF uploads - ignore uploaded files but keep directory structure
+srv/uploads/*.pdf
+srv/uploads/pdf-metadata.json
