@@ -471,11 +471,14 @@
                 });
 
                 const data = await response.json();
-                uploadedPDFs = data || [];
+                // Handle OData response structure
+                uploadedPDFs = data.value || data || [];
                 renderPDFList();
 
             } catch (error) {
                 console.error('Error loading PDF list:', error);
+                uploadedPDFs = [];
+                renderPDFList();
             }
         }
 
