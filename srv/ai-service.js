@@ -271,47 +271,5 @@ Pregunta: {{?question}}`
     }
   });
 
-  // Add Express middleware for file upload
-  const express = require('express');
-  const app = express();
-  
-  // File upload route
-  app.post('/upload-pdf', upload.single('pdf'), async (req, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({
-          success: false,
-          message: 'No PDF file provided'
-        });
-      }
-
-      const validation = pdfProcessor.validatePDFFile(req.file);
-      if (!validation.valid) {
-        return res.status(400).json({
-          success: false,
-          message: validation.error
-        });
-      }
-
-      console.log(`PDF uploaded: ${req.file.filename}`);
-
-      res.json({
-        success: true,
-        fileName: req.file.filename,
-        message: 'PDF uploaded successfully. Use processPDF to extract content.',
-        timestamp: new Date().toISOString()
-      });
-
-    } catch (error) {
-      console.error('Upload error:', error);
-      res.status(500).json({
-        success: false,
-        message: `Upload failed: ${error.message}`
-      });
-    }
-  });
-
-  // Mount Express app
-  srv.app = app;
 
 };
