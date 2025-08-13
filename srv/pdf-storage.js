@@ -70,7 +70,7 @@ class PDFStorage {
         wordCount: extractedData.wordCount
       });
 
-      // Store metadata
+      // Store metadata including text content
       this.metadata[fileName] = {
         fileName: fileName,
         uploadDate: timestamp,
@@ -78,7 +78,8 @@ class PDFStorage {
         wordCount: extractedData.wordCount || 0,
         pages: extractedData.pages || 0,
         metadata: extractedData.metadata || {},
-        error: extractedData.error || null
+        error: extractedData.error || null,
+        text: extractedData.text || '' // Store text content in metadata file
       };
 
       await this.saveMetadata();
@@ -90,12 +91,28 @@ class PDFStorage {
   }
 
   /**
-   * Get PDF content from cache
+   * Get PDF content from cache or metadata
    * @param {string} fileName - Name of the PDF file
    * @returns {Object|null} PDF content or null if not found
    */
   getPDFContent(fileName) {
-    return this.contentCache.get(fileName) || null;
+    // First try to get from memory cache
+    let content = this.contentCache.get(fileName);
+    
+    // If not in cache, try to get from persisted metadata
+    if (!content && this.metadata[fileName] && this.metadata[fileName].text) {
+      const metadata = this.metadata[fileName];
+      content = {
+        text: metadata.text,
+        extractedAt: metadata.uploadDate,
+        wordCount: metadata.wordCount
+      };
+      
+      // Store back in cache for future use
+      this.contentCache.set(fileName, content);
+    }
+    
+    return content || null;
   }
 
   /**
