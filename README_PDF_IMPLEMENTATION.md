@@ -26,10 +26,13 @@ srv/
 ├── ai-service.js       # Extended CAP services
 ├── pdf-processor.js    # PDF text extraction
 ├── pdf-storage.js      # Persistent storage system
-└── uploads/            # PDF files + metadata.json
+└── uploads/            # PDF files + metadata.json (ignored by git)
+    └── .gitkeep       # Maintains directory structure
 
 app/
 └── index.html         # Updated UI with PDF tabs
+
+.gitignore             # Updated to ignore PDF files and metadata
 ```
 
 ## Key Features Implemented
