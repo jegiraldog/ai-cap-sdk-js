@@ -17,9 +17,22 @@ const storage = multer.diskStorage({
     cb(null, path.join(__dirname, 'uploads'));
   },
   filename: (req, file, cb) => {
-    const timestamp = Date.now();
     const originalName = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
-    cb(null, `${timestamp}_${originalName}`);
+    
+    // Check if file with same original name already exists
+    const existingFiles = pdfStorage.getAllPDFs();
+    const duplicateFile = existingFiles.find(pdf => 
+      pdf.fileName.includes(originalName)
+    );
+    
+    if (duplicateFile) {
+      // Use existing filename to avoid duplicates
+      cb(null, duplicateFile.fileName);
+    } else {
+      // Create new filename with timestamp
+      const timestamp = Date.now();
+      cb(null, `${timestamp}_${originalName}`);
+    }
   }
 });
 
@@ -64,7 +77,25 @@ cds.on('bootstrap', (app) => {
 
       console.log(`PDF uploaded: ${req.file.filename}`);
 
-      // Automatically process the PDF after upload
+      // Check if this is a duplicate file (already exists in metadata)
+      const existingPDF = pdfStorage.getPDFMetadata(req.file.filename);
+      
+      if (existingPDF) {
+        // File already exists, return existing metadata
+        console.log(`Duplicate file detected: ${req.file.filename}, returning existing data`);
+        
+        res.json({
+          success: true,
+          fileName: req.file.filename,
+          message: `PDF already exists and was processed previously. ${existingPDF.wordCount} words available.`,
+          wordCount: existingPDF.wordCount,
+          timestamp: existingPDF.uploadDate,
+          isDuplicate: true
+        });
+        return;
+      }
+
+      // Automatically process the PDF after upload (only for new files)
       try {
         const filePath = req.file.path;
         const extractedData = await pdfProcessor.extractTextFromPDF(filePath);
@@ -79,7 +110,8 @@ cds.on('bootstrap', (app) => {
             fileName: req.file.filename,
             message: `PDF uploaded and processed successfully. ${extractedData.wordCount} words extracted.`,
             wordCount: extractedData.wordCount,
-            timestamp: new Date().toISOString()
+            timestamp: new Date().toISOString(),
+            isDuplicate: false
           });
         } else {
           // Store error in metadata
@@ -90,7 +122,8 @@ cds.on('bootstrap', (app) => {
             success: true,
             fileName: req.file.filename,
             message: `PDF uploaded but processing failed: ${extractedData.error}`,
-            timestamp: new Date().toISOString()
+            timestamp: new Date().toISOString(),
+            isDuplicate: false
           });
         }
       } catch (processingError) {
@@ -109,7 +142,8 @@ cds.on('bootstrap', (app) => {
           success: true,
           fileName: req.file.filename,
           message: `PDF uploaded but processing failed: ${processingError.message}`,
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
+          isDuplicate: false
         });
       }
 

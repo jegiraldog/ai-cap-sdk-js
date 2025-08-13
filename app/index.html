@@ -449,7 +449,11 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    showMessage('success', `PDF subido exitosamente: ${data.fileName}`);
+                    if (data.isDuplicate) {
+                        showMessage('info', `PDF ya existe: ${data.fileName} (${data.wordCount} palabras disponibles)`);
+                    } else {
+                        showMessage('success', `PDF subido exitosamente: ${data.fileName}`);
+                    }
                     loadPDFList();
                 } else {
                     throw new Error(data.message || 'Error al subir PDF');
