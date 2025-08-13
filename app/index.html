@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI CAP SDK - Chat Demo</title>
+    <title>AI CAP SDK - Chat & PDF Demo</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            max-width: 800px;
+            max-width: 1200px;
             margin: 0 auto;
             padding: 20px;
             background-color: #f5f5f5;
@@ -23,6 +23,39 @@
             text-align: center;
             margin-bottom: 30px;
         }
+        
+        /* Tab Navigation */
+        .tabs {
+            display: flex;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #e1e1e1;
+        }
+        .tab {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            color: #666;
+            border-bottom: 3px solid transparent;
+        }
+        .tab.active {
+            color: #0070f3;
+            border-bottom-color: #0070f3;
+        }
+        .tab:hover {
+            background: #f8f9fa;
+        }
+        
+        /* Tab Content */
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        
+        /* Chat Section */
         .chat-form {
             display: flex;
             gap: 10px;
@@ -51,6 +84,112 @@
             background: #ccc;
             cursor: not-allowed;
         }
+        
+        /* PDF Section */
+        .pdf-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        
+        /* File Upload */
+        .upload-area {
+            border: 2px dashed #0070f3;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .upload-area:hover {
+            background: #e3f2fd;
+            border-color: #0051a2;
+        }
+        .upload-area.dragover {
+            background: #e3f2fd;
+            border-color: #0051a2;
+        }
+        .upload-icon {
+            font-size: 48px;
+            color: #0070f3;
+            margin-bottom: 15px;
+        }
+        .upload-text {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .upload-subtext {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        /* PDF List */
+        .pdf-list {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+        }
+        .pdf-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .pdf-item.active {
+            border-left: 4px solid #0070f3;
+            background: #e3f2fd;
+        }
+        .pdf-info {
+            flex: 1;
+        }
+        .pdf-name {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        .pdf-meta {
+            font-size: 12px;
+            color: #666;
+        }
+        .pdf-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 12px;
+            border-radius: 4px;
+        }
+        .btn-process {
+            background: #28a745;
+        }
+        .btn-select {
+            background: #0070f3;
+        }
+        .btn-delete {
+            background: #dc3545;
+        }
+        
+        /* PDF Chat */
+        .pdf-chat-section {
+            margin-top: 30px;
+        }
+        .active-pdf {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #0070f3;
+        }
+        
+        /* Responses */
         .response {
             background: #f8f9fa;
             border-left: 4px solid #0070f3;
@@ -67,30 +206,142 @@
             border-left-color: #ff4444;
             color: #cc0000;
         }
+        .success {
+            background: #e6ffe6;
+            border-left-color: #28a745;
+            color: #155724;
+        }
+        .pdf-response {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+        }
+        
+        /* Status indicators */
+        .status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .status.processed {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .status.pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        /* Hidden file input */
+        #fileInput {
+            display: none;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .pdf-section {
+                grid-template-columns: 1fr;
+            }
+        }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>🤖 AI CAP SDK Demo</h1>
+        <h1>🤖 AI CAP SDK - Chat & PDF Demo</h1>
         <p>Conectado a SAP AI Core usando Orchestration Service con GPT-4o</p>
         
-        <div class="chat-form">
-            <input type="text" id="questionInput" placeholder="Haz una pregunta..." />
-            <button onclick="askQuestion()">Preguntar</button>
+        <!-- Tab Navigation -->
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('chat')">💬 Chat General</button>
+            <button class="tab" onclick="switchTab('pdf')">📄 Análisis PDF</button>
         </div>
         
-        <div id="responses"></div>
+        <!-- Chat Tab -->
+        <div id="chat-tab" class="tab-content active">
+            <div class="chat-form">
+                <input type="text" id="questionInput" placeholder="Haz una pregunta..." />
+                <button onclick="askQuestion()">Preguntar</button>
+            </div>
+            <div id="chat-responses"></div>
+        </div>
+        
+        <!-- PDF Tab -->
+        <div id="pdf-tab" class="tab-content">
+            <div class="pdf-section">
+                <!-- Upload Area -->
+                <div>
+                    <h3>📤 Subir PDF</h3>
+                    <div class="upload-area" onclick="document.getElementById('fileInput').click()" 
+                         ondrop="handleDrop(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)">
+                        <div class="upload-icon">📄</div>
+                        <div class="upload-text">Arrastra tu PDF aquí</div>
+                        <div class="upload-subtext">o haz clic para seleccionar (máx. 10MB)</div>
+                    </div>
+                    <input type="file" id="fileInput" accept=".pdf" onchange="handleFileSelect(event)">
+                </div>
+                
+                <!-- PDF List -->
+                <div>
+                    <h3>📋 PDFs Subidos</h3>
+                    <div class="pdf-list" id="pdfList">
+                        <p style="text-align: center; color: #666;">No hay PDFs subidos</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- PDF Chat Section -->
+            <div class="pdf-chat-section" id="pdfChatSection" style="display: none;">
+                <h3>💬 Consultar PDF</h3>
+                <div class="active-pdf" id="activePdf"></div>
+                <div class="chat-form">
+                    <input type="text" id="pdfQuestionInput" placeholder="Haz una pregunta sobre el PDF..." />
+                    <button onclick="askAboutPDF()">Preguntar</button>
+                </div>
+            </div>
+            
+            <div id="pdf-responses"></div>
+        </div>
     </div>
 
     <script>
+        let currentPDF = null;
+        let uploadedPDFs = [];
+
+        // Tab switching
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Show selected tab
+            document.getElementById(tabName + '-tab').classList.add('active');
+            event.target.classList.add('active');
+            
+            // Load PDFs when switching to PDF tab
+            if (tabName === 'pdf') {
+                loadPDFList();
+            }
+        }
+
+        // General Chat Functions
         async function askQuestion() {
             const input = document.getElementById('questionInput');
             const question = input.value.trim();
             
             if (!question) return;
             
-            const responsesDiv = document.getElementById('responses');
-            const button = document.querySelector('button');
+            const responsesDiv = document.getElementById('chat-responses');
+            const button = event.target;
             
             // Show loading state
             button.disabled = true;
@@ -130,7 +381,9 @@
                 
             } catch (error) {
                 // Remove loading message
-                responsesDiv.removeChild(loadingDiv);
+                if (responsesDiv.contains(loadingDiv)) {
+                    responsesDiv.removeChild(loadingDiv);
+                }
                 
                 const errorDiv = document.createElement('div');
                 errorDiv.className = 'response error';
@@ -143,12 +396,261 @@
             button.disabled = false;
             button.textContent = 'Preguntar';
         }
-        
+
+        // PDF Functions
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.currentTarget.classList.add('dragover');
+        }
+
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('dragover');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+
+        async function handleFile(file) {
+            if (file.type !== 'application/pdf') {
+                showMessage('error', 'Solo se permiten archivos PDF');
+                return;
+            }
+
+            if (file.size > 10 * 1024 * 1024) {
+                showMessage('error', 'El archivo debe ser menor a 10MB');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('pdf', file);
+
+            try {
+                showMessage('loading', 'Subiendo PDF...');
+                
+                const response = await fetch('/upload-pdf', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showMessage('success', `PDF subido exitosamente: ${data.fileName}`);
+                    loadPDFList();
+                } else {
+                    throw new Error(data.message || 'Error al subir PDF');
+                }
+
+            } catch (error) {
+                showMessage('error', `Error al subir PDF: ${error.message}`);
+            }
+        }
+
+        async function loadPDFList() {
+            try {
+                const response = await fetch('/odata/v4/ai/listUploadedPDFs', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({})
+                });
+
+                const data = await response.json();
+                uploadedPDFs = data || [];
+                renderPDFList();
+
+            } catch (error) {
+                console.error('Error loading PDF list:', error);
+            }
+        }
+
+        function renderPDFList() {
+            const listDiv = document.getElementById('pdfList');
+            
+            if (uploadedPDFs.length === 0) {
+                listDiv.innerHTML = '<p style="text-align: center; color: #666;">No hay PDFs subidos</p>';
+                return;
+            }
+
+            listDiv.innerHTML = uploadedPDFs.map(pdf => `
+                <div class="pdf-item ${currentPDF === pdf.fileName ? 'active' : ''}">
+                    <div class="pdf-info">
+                        <div class="pdf-name">${pdf.fileName}</div>
+                        <div class="pdf-meta">
+                            <span class="status ${pdf.status}">${pdf.status}</span>
+                            ${pdf.wordCount ? `• ${pdf.wordCount} palabras` : ''}
+                            • ${new Date(pdf.uploadDate).toLocaleString()}
+                        </div>
+                    </div>
+                    <div class="pdf-actions">
+                        ${pdf.status !== 'processed' ? 
+                            `<button class="btn-small btn-process" onclick="processPDF('${pdf.fileName}')">Procesar</button>` : 
+                            `<button class="btn-small btn-select" onclick="selectPDF('${pdf.fileName}')">Seleccionar</button>`
+                        }
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function processPDF(fileName) {
+            try {
+                showMessage('loading', 'Procesando PDF...');
+                
+                const response = await fetch('/odata/v4/ai/processPDF', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ fileName })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showMessage('success', `PDF procesado exitosamente. ${data.wordCount} palabras extraídas.`);
+                    loadPDFList();
+                } else {
+                    throw new Error(data.error?.message || 'Error al procesar PDF');
+                }
+
+            } catch (error) {
+                showMessage('error', `Error al procesar PDF: ${error.message}`);
+            }
+        }
+
+        function selectPDF(fileName) {
+            currentPDF = fileName;
+            document.getElementById('activePdf').innerHTML = `
+                <strong>📄 PDF Activo:</strong> ${fileName}
+                <button class="btn-small" onclick="deselectPDF()" style="float: right;">Deseleccionar</button>
+            `;
+            document.getElementById('pdfChatSection').style.display = 'block';
+            renderPDFList();
+        }
+
+        function deselectPDF() {
+            currentPDF = null;
+            document.getElementById('pdfChatSection').style.display = 'none';
+            renderPDFList();
+        }
+
+        async function askAboutPDF() {
+            if (!currentPDF) {
+                showMessage('error', 'Selecciona un PDF primero');
+                return;
+            }
+
+            const input = document.getElementById('pdfQuestionInput');
+            const question = input.value.trim();
+            
+            if (!question) return;
+            
+            const responsesDiv = document.getElementById('pdf-responses');
+            const button = event.target;
+            
+            // Show loading state
+            button.disabled = true;
+            button.textContent = 'Procesando...';
+            
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'response loading';
+            loadingDiv.innerHTML = `<strong>Pregunta sobre ${currentPDF}:</strong> ${question}<br><em>Analizando PDF...</em>`;
+            responsesDiv.appendChild(loadingDiv);
+            
+            try {
+                const response = await fetch('/odata/v4/ai/askAboutPDF', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ question, fileName: currentPDF })
+                });
+                
+                const data = await response.json();
+                
+                // Remove loading message
+                responsesDiv.removeChild(loadingDiv);
+                
+                if (response.ok) {
+                    const responseDiv = document.createElement('div');
+                    responseDiv.className = 'response pdf-response';
+                    responseDiv.innerHTML = `
+                        <strong>📄 Documento:</strong> ${data.sourceDocument}<br>
+                        <strong>Pregunta:</strong> ${data.question}<br>
+                        <strong>Respuesta:</strong> ${data.answer}<br>
+                        <small>Modelo: ${data.model} | ${new Date(data.timestamp).toLocaleString()}</small>
+                    `;
+                    responsesDiv.appendChild(responseDiv);
+                } else {
+                    throw new Error(data.error?.message || 'Error en la consulta PDF');
+                }
+                
+            } catch (error) {
+                // Remove loading message
+                if (responsesDiv.contains(loadingDiv)) {
+                    responsesDiv.removeChild(loadingDiv);
+                }
+                
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'response error';
+                errorDiv.innerHTML = `<strong>Error:</strong> ${error.message}`;
+                responsesDiv.appendChild(errorDiv);
+            }
+            
+            // Reset form
+            input.value = '';
+            button.disabled = false;
+            button.textContent = 'Preguntar';
+        }
+
+        function showMessage(type, message) {
+            const responsesDiv = document.getElementById('pdf-responses');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `response ${type}`;
+            messageDiv.innerHTML = `<strong>${type === 'error' ? 'Error:' : type === 'success' ? 'Éxito:' : 'Info:'}</strong> ${message}`;
+            responsesDiv.appendChild(messageDiv);
+            
+            // Auto-remove non-error messages after 5 seconds
+            if (type !== 'error') {
+                setTimeout(() => {
+                    if (responsesDiv.contains(messageDiv)) {
+                        responsesDiv.removeChild(messageDiv);
+                    }
+                }, 5000);
+            }
+        }
+
         // Allow Enter key to submit
         document.getElementById('questionInput').addEventListener('keypress', function(e) {
             if (e.key === 'Enter') {
                 askQuestion();
             }
+        });
+
+        document.getElementById('pdfQuestionInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                askAboutPDF();
+            }
+        });
+
+        // Load PDF list on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadPDFList();
         });
     </script>
 </body>
