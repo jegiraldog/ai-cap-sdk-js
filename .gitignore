@@ -26,9 +26,19 @@ mta_archives/
 *.iml
 *.flattened-pom.xml
 
+# Environment variables - contains sensitive credentials
+.env
+.env.local
+.env.production
+.env.staging
+
 # IDEs
 # .vscode
 # .idea
 
 # @cap-js/cds-typer
 @cds-models
+
+# PDF uploads - ignore uploaded files but keep directory structure
+srv/uploads/*.pdf
+srv/uploads/pdf-metadata.json
