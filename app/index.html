@@ -350,7 +350,7 @@
             const loadingDiv = document.createElement('div');
             loadingDiv.className = 'response loading';
             loadingDiv.innerHTML = `<strong>Pregunta:</strong> ${question}<br><em>Esperando respuesta de AI...</em>`;
-            responsesDiv.appendChild(loadingDiv);
+            responsesDiv.insertBefore(loadingDiv, responsesDiv.firstChild);
             
             try {
                 const response = await fetch('/odata/v4/ai/askQuestion', {
@@ -374,7 +374,7 @@
                         <strong>Respuesta:</strong> ${data.answer}<br>
                         <small>Modelo: ${data.model} | ${new Date(data.timestamp).toLocaleString()}</small>
                     `;
-                    responsesDiv.appendChild(responseDiv);
+                    responsesDiv.insertBefore(responseDiv, responsesDiv.firstChild);
                 } else {
                     throw new Error(data.error?.message || 'Error en la solicitud');
                 }
@@ -587,7 +587,7 @@
             const loadingDiv = document.createElement('div');
             loadingDiv.className = 'response loading';
             loadingDiv.innerHTML = `<strong>Pregunta sobre ${currentPDF}:</strong> ${question}<br><em>Analizando PDF...</em>`;
-            responsesDiv.appendChild(loadingDiv);
+            responsesDiv.insertBefore(loadingDiv, responsesDiv.firstChild);
             
             try {
                 const response = await fetch('/odata/v4/ai/askAboutPDF', {
@@ -612,7 +612,7 @@
                         <strong>Respuesta:</strong> ${data.answer}<br>
                         <small>Modelo: ${data.model} | ${new Date(data.timestamp).toLocaleString()}</small>
                     `;
-                    responsesDiv.appendChild(responseDiv);
+                    responsesDiv.insertBefore(responseDiv, responsesDiv.firstChild);
                 } else {
                     throw new Error(data.error?.message || 'Error en la consulta PDF');
                 }
