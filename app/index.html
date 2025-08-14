@@ -451,6 +451,16 @@
                 if (response.ok) {
                     if (data.isDuplicate) {
                         showMessage('info', `PDF ya existe: ${data.fileName} (${data.wordCount} palabras disponibles)`);
+                    } else if (data.processing) {
+                        showMessage('success', `PDF subido exitosamente: ${data.fileName}. Procesando en segundo plano...`);
+                        // Reload PDF list after a short delay to show processing status
+                        setTimeout(() => {
+                            loadPDFList();
+                        }, 1000);
+                        // Reload again after processing should be complete
+                        setTimeout(() => {
+                            loadPDFList();
+                        }, 5000);
                     } else {
                         showMessage('success', `PDF subido exitosamente: ${data.fileName}`);
                     }
