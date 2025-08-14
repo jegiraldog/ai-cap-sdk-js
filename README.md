@@ -1,6 +1,6 @@
-# SAP CAP AI SDK with PDF Processing
+# SAP CAP AI SDK with Dynamic Model Selection & PDF Processing
 
-A comprehensive SAP Cloud Application Programming Model (CAP) application with AI-powered PDF processing capabilities using SAP AI Core and GPT-4o.
+A comprehensive SAP Cloud Application Programming Model (CAP) application with **dynamic AI model selection** and AI-powered PDF processing capabilities using SAP AI Core with access to multiple foundation models (GPT, Claude, Gemini, etc.).
 
 ## 🚀 Quick Start
 
@@ -20,23 +20,33 @@ npm start
 
 ## ✨ Features
 
-- **AI-Powered Chat**: General AI conversations using GPT-4o
-- **PDF Processing**: Upload, extract text, and query PDF documents
+### 🤖 **NEW: Dynamic Model Selection**
+- **Real-time Model Discovery**: Automatically fetches all available deployments from SAP AI Core
+- **~18 Foundation Models**: Access to GPT-4o, GPT-5, Claude, Gemini, and more
+- **Global Model Selector**: Unified interface for selecting models across all functions
+- **Smart Caching**: 5-minute cache system for optimal performance
+- **Model-Specific Parameters**: Automatic optimization per model type
+
+### 🔧 **Core Features**
+- **AI-Powered Chat**: General AI conversations with user-selected models
+- **PDF Processing**: Upload, extract text, and query PDF documents with chosen AI model
 - **Bilingual Support**: Spanish and English interfaces
 - **Persistent Storage**: Hybrid memory cache + JSON persistence
 - **Drag & Drop UI**: Modern web interface for file uploads
-- **SAP AI Core Integration**: Enterprise-grade AI services
+- **SAP AI Core Integration**: Enterprise-grade AI services with dynamic deployment access
 
 ## 📚 Documentation
 
 Complete documentation is available in both Spanish and English:
 
 ### 🇪🇸 Español
+- **[🤖 Selección Dinámica de Modelos](docs/es/SELECCION_DINAMICA_MODELOS.md)** - **NUEVO**: Documentación completa de la funcionalidad
 - **[Documentación Principal](docs/es/DOCUMENTACION_PDF_FEATURE.md)** - Documentación completa del sistema
 - **[Guía Técnica](docs/es/README_PDF_IMPLEMENTATION.md)** - Implementación técnica y APIs
 - **[Guía de Instalación](docs/es/GUIA_INSTALACION.md)** - Instalación paso a paso
 
 ### 🇺🇸 English
+- **[🤖 Dynamic Model Selection](docs/en/DYNAMIC_MODEL_SELECTION.md)** - **NEW**: Complete feature documentation
 - **[Main Documentation](docs/en/PDF_FEATURE_DOCUMENTATION.md)** - Complete system documentation
 - **[Technical Guide](docs/en/README_PDF_IMPLEMENTATION.md)** - Technical implementation and APIs
 - **[Installation Guide](docs/en/INSTALLATION_GUIDE.md)** - Step-by-step installation
@@ -165,7 +175,7 @@ This project is licensed under the terms specified in the package.json file.
 
 ---
 
-**Version**: 2.0.0  
+**Version**: 3.0.0  
 **Last Updated**: August 14, 2025  
 **Languages**: Spanish (Español) | English  
-**Status**: ✅ Production Ready
+**Status**: ✅ Production Ready with Dynamic Model Selection
