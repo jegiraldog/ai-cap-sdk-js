@@ -2,11 +2,26 @@ using { managed } from '@sap/cds/common';
 
 service AIService {
   
-  // AI Question-Answer Action with Advanced LLM Parameters
-  action askQuestion(question: String(1000)) returns {
+  // Get Available Models from SAP AI Core
+  action getAvailableModels() returns array of {
+    id: String;
+    name: String;
+    modelName: String;
+    modelVersion: String;
+    status: String;
+    deploymentId: String;
+    configName: String;
+    scenarioId: String;
+    createdAt: String;
+    url: String;
+  };
+
+  // AI Question-Answer Action with Dynamic Model Selection
+  action askQuestion(question: String(1000), selectedModel: String(255)) returns {
     question: String;
     answer: String;
     model: String;
+    deploymentId: String;
     model_params: {
       temperature: Double;
       max_tokens: Integer;
@@ -38,11 +53,12 @@ service AIService {
     timestamp: String;
   };
   
-  action askAboutPDF(question: String(1000), fileName: String(255)) returns {
+  action askAboutPDF(question: String(1000), fileName: String(255), selectedModel: String(255)) returns {
     question: String;
     answer: String;
     sourceDocument: String;
     model: String;
+    deploymentId: String;
     timestamp: String;
   };
   

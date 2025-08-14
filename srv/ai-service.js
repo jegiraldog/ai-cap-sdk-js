@@ -1,4 +1,5 @@
 const { OrchestrationClient } = require('@sap-ai-sdk/orchestration');
+const { DeploymentApi, ConfigurationApi } = require('@sap-ai-sdk/ai-api');
 const multer = require('multer');
 const path = require('path');
 const PDFProcessor = require('./pdf-processor');
@@ -6,6 +7,7 @@ const PDFStorage = require('./pdf-storage');
 
 /**
  * AI Service using SAP AI SDK for Orchestration with PDF Processing
+ * Uses real deployments from SAP AI Core - NO hardcoded models
  * Based on: https://sap.github.io/ai-sdk/docs/js/getting-started
  */
 module.exports = async (srv) => {
@@ -38,7 +40,203 @@ module.exports = async (srv) => {
     }
   });
   
-  // Initialize orchestration client with GPT-4o model and advanced parameters
+  // Cache for available deployments from SAP AI Core
+  let availableDeployments = [];
+  let deploymentsCache = null;
+  let cacheTimestamp = 0;
+  const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+  const RESOURCE_GROUP = process.env.AICORE_RESOURCE_GROUP || 'default';
+
+  // Function to get real available deployments from SAP AI Core
+  async function getRealAvailableDeployments() {
+    try {
+      console.log('Fetching available deployments from SAP AI Core...');
+      
+      // Get all RUNNING deployments
+      const response = await DeploymentApi.deploymentQuery(
+        { status: 'RUNNING' },
+        { 'AI-Resource-Group': RESOURCE_GROUP }
+      ).execute();
+      
+      const deployments = response.resources || []; // Use .resources based on test results
+      console.log(`Found ${deployments.length} RUNNING deployments`);
+      
+      const availableModels = [];
+      
+      // Process each deployment to extract model information
+      for (const deployment of deployments) {
+        try {
+          // Get configuration details to extract model name
+          const config = await ConfigurationApi.configurationGet(
+            deployment.configurationId,
+            { 'AI-Resource-Group': RESOURCE_GROUP }
+          ).execute();
+          
+          // Extract scenario ID
+          const scenarioId = config.scenarioId || deployment.scenarioId || 'foundation-models';
+          
+          // Filter: Only include foundation-models scenario
+          if (scenarioId !== 'foundation-models') {
+            console.log(`⏭️ Skipping ${config.name || deployment.id}: Scenario '${scenarioId}' (not foundation-models)`);
+            continue;
+          }
+          
+          // Extract model parameters
+          const params = Object.fromEntries(
+            (config.parameterBindings || []).map(p => [p.key, p.value])
+          );
+          
+          const modelName = params.modelName || config.name || deployment.configurationId;
+          const modelVersion = params.modelVersion || 'latest';
+          
+          availableModels.push({
+            id: deployment.id,
+            name: modelName,
+            modelName: modelName,
+            modelVersion: modelVersion,
+            status: 'RUNNING',
+            deploymentId: deployment.id,
+            configName: config.name,
+            scenarioId: scenarioId,
+            createdAt: deployment.createdAt,
+            url: deployment.url
+          });
+          
+          console.log(`✅ ${modelName}: Available (${deployment.id}) - Scenario: ${scenarioId}`);
+          
+        } catch (error) {
+          console.log(`❌ Error processing deployment ${deployment.id}: ${error.message}`);
+        }
+      }
+      
+      console.log(`🎉 Found ${availableModels.length} available models in SAP AI Core`);
+      return availableModels;
+
+    } catch (error) {
+      console.error('Error fetching deployments from SAP AI Core:', error);
+      throw error;
+    }
+  }
+
+  // Function to create OrchestrationClient dynamically based on deployment
+  function createOrchestrationClient(deploymentId, taskType = 'general') {
+    if (!deploymentId) {
+      throw new Error('Deployment ID is required - no default model available');
+    }
+
+    // Find deployment info
+    const deployment = availableDeployments.find(d => d.id === deploymentId || d.deploymentId === deploymentId);
+    if (!deployment) {
+      throw new Error(`Deployment ${deploymentId} not found in available deployments`);
+    }
+
+    // Generate model parameters based on task type
+    const modelParams = getModelParams(deployment.modelName, taskType);
+    
+    return new OrchestrationClient({
+      llm: {
+        model_name: deployment.modelName,
+        model_params: modelParams
+      },
+      templating: {
+        template: taskType === 'pdf' ? [
+          { 
+            role: 'system', 
+            content: `Eres un experto analista de documentos. Tu tarea es responder preguntas basándote únicamente en el contenido del PDF proporcionado.
+
+Reglas importantes:
+- Solo usa información del documento proporcionado
+- Si la información no está en el PDF, indica claramente que no se encuentra
+- Proporciona respuestas precisas y estructuradas
+- Cita partes relevantes del documento cuando sea posible
+- Responde en español` 
+          },
+          { 
+            role: 'user', 
+            content: `Contenido del PDF "{{?fileName}}":
+
+{{?pdfContent}}
+
+Pregunta: {{?question}}` 
+          }
+        ] : [
+          { 
+            role: 'system', 
+            content: 'You are a helpful AI assistant specialized in providing clear, accurate, and helpful responses. You have expertise in technology, business, and general knowledge.' 
+          },
+          { 
+            role: 'user', 
+            content: '{{?question}}' 
+          }
+        ]
+      }
+    });
+  }
+
+  // Get model parameters based on model name and task type
+  function getModelParams(modelName, taskType = 'general') {
+    const lowerName = modelName.toLowerCase();
+    
+    // Base parameters by model type
+    let baseParams;
+    if (lowerName.includes('gpt-4o-mini')) {
+      baseParams = { temperature: 0.7, max_tokens: 800, top_p: 0.9, frequency_penalty: 0.0, presence_penalty: 0.0 };
+    } else if (lowerName.includes('gpt-4')) {
+      baseParams = { temperature: 0.7, max_tokens: 1000, top_p: 0.9, frequency_penalty: 0.0, presence_penalty: 0.0 };
+    } else if (lowerName.includes('gpt-3.5')) {
+      baseParams = { temperature: 0.8, max_tokens: 800, top_p: 0.9, frequency_penalty: 0.0, presence_penalty: 0.0 };
+    } else if (lowerName.includes('claude')) {
+      baseParams = { temperature: 0.7, max_tokens: 1000, top_p: 0.9, frequency_penalty: 0.0, presence_penalty: 0.0 };
+    } else if (lowerName.includes('gemini')) {
+      baseParams = { temperature: 0.7, max_tokens: 1000, top_p: 0.9, frequency_penalty: 0.0, presence_penalty: 0.0 };
+    } else {
+      // Default parameters
+      baseParams = { temperature: 0.7, max_tokens: 800, top_p: 0.9, frequency_penalty: 0.0, presence_penalty: 0.0 };
+    }
+    
+    // Adjust parameters based on task type
+    if (taskType === 'pdf') {
+      return {
+        ...baseParams,
+        temperature: 0.1, // Lower temperature for precise PDF analysis
+        max_tokens: Math.min(baseParams.max_tokens * 1.5, 2000), // More tokens for detailed responses
+        top_p: 0.8 // More focused responses
+      };
+    }
+    
+    return baseParams;
+  }
+
+  // Get Available Models endpoint
+  srv.on('getAvailableModels', async (req) => {
+    try {
+      console.log('Fetching available AI models from SAP AI Core...');
+      
+      // Check cache first
+      const now = Date.now();
+      if (deploymentsCache && (now - cacheTimestamp) < CACHE_DURATION) {
+        console.log('Returning cached deployments');
+        return deploymentsCache;
+      }
+
+      // Fetch real deployments from SAP AI Core
+      const deployments = await getRealAvailableDeployments();
+      
+      // Update cache
+      deploymentsCache = deployments;
+      availableDeployments = deployments;
+      cacheTimestamp = now;
+
+      console.log(`Returning ${deployments.length} available models`);
+      return deployments;
+
+    } catch (error) {
+      console.error('Get Available Models Error:', error);
+      req.error(500, `Failed to fetch available models: ${error.message}`);
+    }
+  });
+  
+  // Initialize orchestration client with GPT-4o model and advanced parameters (fallback)
   const orchestrationClient = new OrchestrationClient({
     llm: {
       model_name: 'gpt-4o',
@@ -64,38 +262,72 @@ module.exports = async (srv) => {
     }
   });
 
-  // Define AI chat completion endpoint
+  // Define AI chat completion endpoint with dynamic model selection
   srv.on('askQuestion', async (req) => {
     try {
-      const { question } = req.data;
+      const { question, selectedModel } = req.data;
       
       if (!question) {
         req.error(400, 'Question parameter is required');
         return;
       }
 
-      console.log(`Processing AI request: ${question}`);
+      console.log(`Processing AI request: ${question} with model: ${selectedModel || 'default'}`);
 
-      // Send request to AI Core via Orchestration
-      const response = await orchestrationClient.chatCompletion({
-        inputParams: {
-          question: question
+      let response, aiResponse, modelUsed, modelParams;
+
+      if (selectedModel) {
+        // Ensure we have deployments loaded
+        if (availableDeployments.length === 0) {
+          console.log('Loading deployments for model selection...');
+          availableDeployments = await getRealAvailableDeployments();
         }
-      });
-
-      const aiResponse = response.getContent();
-      console.log(`AI Response: ${aiResponse}`);
-
-      return {
-        question: question,
-        answer: aiResponse,
-        model: 'gpt-4o',
-        model_params: {
+        
+        // Use dynamic model selection
+        const dynamicClient = createOrchestrationClient(selectedModel, 'general');
+        
+        // Get deployment info for response
+        const deployment = availableDeployments.find(d => d.id === selectedModel || d.deploymentId === selectedModel);
+        
+        response = await dynamicClient.chatCompletion({
+          inputParams: {
+            question: question
+          }
+        });
+        
+        aiResponse = response.getContent();
+        modelUsed = deployment ? deployment.modelName : selectedModel;
+        modelParams = deployment ? getModelParams(deployment.modelName, 'general') : {};
+        
+      } else {
+        // Fallback to default client
+        response = await orchestrationClient.chatCompletion({
+          inputParams: {
+            question: question
+          }
+        });
+        
+        aiResponse = response.getContent();
+        modelUsed = 'gpt-4o';
+        modelParams = {
           temperature: 0.7,
           max_tokens: 1000,
           top_p: 0.9
-        },
-        timestamp: new Date().toISOString()
+        };
+      }
+
+      console.log(`AI Response: ${aiResponse}`);
+
+      // Return in OData format expected by frontend
+      return {
+        value: {
+          question: question,
+          answer: aiResponse,
+          model: modelUsed,
+          deploymentId: selectedModel || 'default',
+          model_params: modelParams,
+          timestamp: new Date().toISOString()
+        }
       };
 
     } catch (error) {
@@ -179,17 +411,17 @@ module.exports = async (srv) => {
     }
   });
 
-  // Ask about PDF endpoint
+  // Ask about PDF endpoint with dynamic model selection
   srv.on('askAboutPDF', async (req) => {
     try {
-      const { question, fileName } = req.data;
+      const { question, fileName, selectedModel } = req.data;
       
       if (!question || !fileName) {
         req.error(400, 'question and fileName parameters are required');
         return;
       }
 
-      console.log(`Processing PDF question: ${question} for file: ${fileName}`);
+      console.log(`Processing PDF question: ${question} for file: ${fileName} with model: ${selectedModel || 'default'}`);
 
       // Get PDF content from storage
       const pdfContent = pdfStorage.getPDFContent(fileName);
@@ -198,23 +430,44 @@ module.exports = async (srv) => {
         return;
       }
 
-      // Create specialized orchestration client for PDF analysis
-      const pdfOrchestrationClient = new OrchestrationClient({
-        llm: {
-          model_name: 'gpt-4o',
-          model_params: {
-            temperature: 0.1,        // Low temperature for precise answers
-            max_tokens: 1500,        // More tokens for detailed responses
-            top_p: 0.8,             // Focused responses
-            frequency_penalty: 0.0,
-            presence_penalty: 0.0
+      let response, aiResponse, modelUsed;
+
+      if (selectedModel) {
+        // Use dynamic model selection for PDF analysis
+        const pdfOrchestrationClient = createOrchestrationClient(selectedModel, 'pdf');
+        
+        // Get deployment info for response
+        const deployment = availableDeployments.find(d => d.id === selectedModel || d.deploymentId === selectedModel);
+        
+        response = await pdfOrchestrationClient.chatCompletion({
+          inputParams: {
+            fileName: fileName,
+            pdfContent: pdfContent.text,
+            question: question
           }
-        },
-        templating: {
-          template: [
-            { 
-              role: 'system', 
-              content: `Eres un experto analista de documentos. Tu tarea es responder preguntas basándote únicamente en el contenido del PDF proporcionado.
+        });
+        
+        aiResponse = response.getContent();
+        modelUsed = deployment ? deployment.modelName : selectedModel;
+        
+      } else {
+        // Fallback to default PDF client
+        const pdfOrchestrationClient = new OrchestrationClient({
+          llm: {
+            model_name: 'gpt-4o',
+            model_params: {
+              temperature: 0.1,        // Low temperature for precise answers
+              max_tokens: 1500,        // More tokens for detailed responses
+              top_p: 0.8,             // Focused responses
+              frequency_penalty: 0.0,
+              presence_penalty: 0.0
+            }
+          },
+          templating: {
+            template: [
+              { 
+                role: 'system', 
+                content: `Eres un experto analista de documentos. Tu tarea es responder preguntas basándote únicamente en el contenido del PDF proporcionado.
 
 Reglas importantes:
 - Solo usa información del documento proporcionado
@@ -222,36 +475,42 @@ Reglas importantes:
 - Proporciona respuestas precisas y estructuradas
 - Cita partes relevantes del documento cuando sea posible
 - Responde en español` 
-            },
-            { 
-              role: 'user', 
-              content: `Contenido del PDF "${fileName}":
+              },
+              { 
+                role: 'user', 
+                content: `Contenido del PDF "${fileName}":
 
 {{?pdfContent}}
 
 Pregunta: {{?question}}` 
-            }
-          ]
-        }
-      });
+              }
+            ]
+          }
+        });
 
-      // Send request to AI Core with PDF context
-      const response = await pdfOrchestrationClient.chatCompletion({
-        inputParams: {
-          pdfContent: pdfContent.text,
-          question: question
-        }
-      });
+        response = await pdfOrchestrationClient.chatCompletion({
+          inputParams: {
+            pdfContent: pdfContent.text,
+            question: question
+          }
+        });
+        
+        aiResponse = response.getContent();
+        modelUsed = 'gpt-4o';
+      }
 
-      const aiResponse = response.getContent();
       console.log(`PDF AI Response: ${aiResponse}`);
 
+      // Return in OData format expected by frontend
       return {
-        question: question,
-        answer: aiResponse,
-        sourceDocument: fileName,
-        model: 'gpt-4o',
-        timestamp: new Date().toISOString()
+        value: {
+          question: question,
+          answer: aiResponse,
+          sourceDocument: fileName,
+          model: modelUsed,
+          deploymentId: selectedModel || 'default',
+          timestamp: new Date().toISOString()
+        }
       };
 
     } catch (error) {

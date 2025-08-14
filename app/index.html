@@ -254,7 +254,21 @@
 <body>
     <div class="container">
         <h1>🤖 AI CAP SDK - Chat & PDF Demo</h1>
-        <p>Conectado a SAP AI Core usando Orchestration Service con GPT-4o</p>
+        <p>Conectado a SAP AI Core - Selección dinámica de modelos disponibles</p>
+        
+        <!-- Model Status -->
+        <div id="modelStatus" class="response" style="margin-bottom: 20px;">
+            <em>Cargando modelos disponibles...</em>
+        </div>
+        
+        <!-- Global Model Selector - Always Visible -->
+        <div style="margin-bottom: 30px; padding: 20px; background: #f8f9fa; border-radius: 10px; border: 2px solid #e1e1e1;">
+            <label for="globalModelSelector" style="display: block; margin-bottom: 10px; font-weight: bold; font-size: 16px;">🤖 Seleccionar Modelo (para todas las funciones):</label>
+            <select id="globalModelSelector" style="width: 100%; padding: 12px; border: 2px solid #e1e1e1; border-radius: 5px; font-size: 16px;">
+                <option value="">Cargando modelos...</option>
+            </select>
+            <div id="selectedGlobalModelInfo" style="margin-top: 15px; padding: 15px; background: white; border-radius: 5px; font-size: 14px; color: #666; display: none; border-left: 4px solid #0070f3;"></div>
+        </div>
         
         <!-- Tab Navigation -->
         <div class="tabs">
@@ -299,6 +313,7 @@
             <div class="pdf-chat-section" id="pdfChatSection" style="display: none;">
                 <h3>💬 Consultar PDF</h3>
                 <div class="active-pdf" id="activePdf"></div>
+                
                 <div class="chat-form">
                     <input type="text" id="pdfQuestionInput" placeholder="Haz una pregunta sobre el PDF..." />
                     <button onclick="askAboutPDF()">Preguntar</button>
@@ -312,6 +327,113 @@
     <script>
         let currentPDF = null;
         let uploadedPDFs = [];
+        let availableModels = [];
+        let modelsLoaded = false;
+
+        // Load available models from SAP AI Core
+        async function loadAvailableModels() {
+            try {
+                console.log('Loading available models from SAP AI Core...');
+                updateModelStatus('Cargando modelos disponibles...', 'loading');
+                
+                const response = await fetch('/odata/v4/ai/getAvailableModels', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({})
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    availableModels = data.value || data || [];
+                    console.log(`Loaded ${availableModels.length} models:`, availableModels);
+                    
+                    if (availableModels.length > 0) {
+                        updateModelStatus(`✅ ${availableModels.length} modelos disponibles cargados exitosamente`, 'success');
+                        renderModelSelectors();
+                        modelsLoaded = true;
+                    } else {
+                        updateModelStatus('⚠️ No se encontraron modelos disponibles - usando fallback', 'error');
+                    }
+                } else {
+                    throw new Error(data.error?.message || 'Error al cargar modelos');
+                }
+
+            } catch (error) {
+                console.error('Error loading models:', error);
+                updateModelStatus(`❌ Error cargando modelos: ${error.message} - usando fallback`, 'error');
+                availableModels = [];
+                renderModelSelectors();
+            }
+        }
+
+        // Update model status display
+        function updateModelStatus(message, type) {
+            const statusDiv = document.getElementById('modelStatus');
+            statusDiv.className = `response ${type}`;
+            statusDiv.innerHTML = message;
+        }
+
+        // Render global model selector
+        function renderModelSelectors() {
+            const globalSelector = document.getElementById('globalModelSelector');
+            
+            // Clear existing options
+            globalSelector.innerHTML = '';
+            
+            if (availableModels.length === 0) {
+                // Fallback option
+                const fallbackOption = '<option value="">Usar modelo por defecto (GPT-4o)</option>';
+                globalSelector.innerHTML = fallbackOption;
+                return;
+            }
+            
+            // Add default option
+            const defaultOption = '<option value="">Seleccionar modelo...</option>';
+            globalSelector.innerHTML = defaultOption;
+            
+            // Add model options
+            availableModels.forEach(model => {
+                const option = `<option value="${model.id}" data-model-name="${model.modelName}" data-config-name="${model.configName}" data-scenario="${model.scenarioId}">
+                    ${model.modelName} (${model.configName})
+                </option>`;
+                globalSelector.innerHTML += option;
+            });
+            
+            // Add event listener for global model selection
+            globalSelector.addEventListener('change', () => updateGlobalModelInfo());
+        }
+
+        // Update global model info display
+        function updateGlobalModelInfo() {
+            const infoDiv = document.getElementById('selectedGlobalModelInfo');
+            const selector = document.getElementById('globalModelSelector');
+            const selectedOption = selector.options[selector.selectedIndex];
+            
+            if (selector.value && selectedOption) {
+                const modelName = selectedOption.getAttribute('data-model-name');
+                const configName = selectedOption.getAttribute('data-config-name');
+                const scenario = selectedOption.getAttribute('data-scenario');
+                
+                infoDiv.innerHTML = `
+                    <strong>Modelo seleccionado:</strong> ${modelName}<br>
+                    <strong>Configuración:</strong> ${configName}<br>
+                    <strong>Escenario:</strong> ${scenario}<br>
+                    <small><em>Este modelo se usará para Chat General y Análisis PDF</em></small>
+                `;
+                infoDiv.style.display = 'block';
+            } else {
+                infoDiv.style.display = 'none';
+            }
+        }
+
+        // Get selected model ID from global selector
+        function getSelectedModel() {
+            const selector = document.getElementById('globalModelSelector');
+            return selector.value || null;
+        }
 
         // Tab switching
         function switchTab(tabName) {
@@ -342,23 +464,30 @@
             
             const responsesDiv = document.getElementById('chat-responses');
             const button = event.target;
+            const selectedModel = getSelectedModel();
             
             // Show loading state
             button.disabled = true;
             button.textContent = 'Procesando...';
             
+            const modelInfo = selectedModel ? `con modelo seleccionado` : `con modelo por defecto`;
             const loadingDiv = document.createElement('div');
             loadingDiv.className = 'response loading';
-            loadingDiv.innerHTML = `<strong>Pregunta:</strong> ${question}<br><em>Esperando respuesta de AI...</em>`;
+            loadingDiv.innerHTML = `<strong>Pregunta:</strong> ${question}<br><em>Esperando respuesta de AI ${modelInfo}...</em>`;
             responsesDiv.insertBefore(loadingDiv, responsesDiv.firstChild);
             
             try {
+                const requestBody = { question };
+                if (selectedModel) {
+                    requestBody.selectedModel = selectedModel;
+                }
+                
                 const response = await fetch('/odata/v4/ai/askQuestion', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ question })
+                    body: JSON.stringify(requestBody)
                 });
                 
                 const data = await response.json();
@@ -370,9 +499,9 @@
                     const responseDiv = document.createElement('div');
                     responseDiv.className = 'response';
                     responseDiv.innerHTML = `
-                        <strong>Pregunta:</strong> ${data.question}<br>
-                        <strong>Respuesta:</strong> ${data.answer}<br>
-                        <small>Modelo: ${data.model} | ${new Date(data.timestamp).toLocaleString()}</small>
+                        <strong>Pregunta:</strong> ${data.value.question}<br>
+                        <strong>Respuesta:</strong> ${data.value.answer}<br>
+                        <small>Modelo: ${data.value.model} | Deployment: ${data.value.deploymentId || 'default'} | ${new Date(data.value.timestamp).toLocaleString()}</small>
                     `;
                     responsesDiv.insertBefore(responseDiv, responsesDiv.firstChild);
                 } else {
@@ -579,23 +708,30 @@
             
             const responsesDiv = document.getElementById('pdf-responses');
             const button = event.target;
+            const selectedModel = getSelectedModel();
             
             // Show loading state
             button.disabled = true;
             button.textContent = 'Procesando...';
             
+            const modelInfo = selectedModel ? `con modelo seleccionado` : `con modelo por defecto`;
             const loadingDiv = document.createElement('div');
             loadingDiv.className = 'response loading';
-            loadingDiv.innerHTML = `<strong>Pregunta sobre ${currentPDF}:</strong> ${question}<br><em>Analizando PDF...</em>`;
+            loadingDiv.innerHTML = `<strong>Pregunta sobre ${currentPDF}:</strong> ${question}<br><em>Analizando PDF ${modelInfo}...</em>`;
             responsesDiv.insertBefore(loadingDiv, responsesDiv.firstChild);
             
             try {
+                const requestBody = { question, fileName: currentPDF };
+                if (selectedModel) {
+                    requestBody.selectedModel = selectedModel;
+                }
+                
                 const response = await fetch('/odata/v4/ai/askAboutPDF', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ question, fileName: currentPDF })
+                    body: JSON.stringify(requestBody)
                 });
                 
                 const data = await response.json();
@@ -607,10 +743,10 @@
                     const responseDiv = document.createElement('div');
                     responseDiv.className = 'response pdf-response';
                     responseDiv.innerHTML = `
-                        <strong>📄 Documento:</strong> ${data.sourceDocument}<br>
-                        <strong>Pregunta:</strong> ${data.question}<br>
-                        <strong>Respuesta:</strong> ${data.answer}<br>
-                        <small>Modelo: ${data.model} | ${new Date(data.timestamp).toLocaleString()}</small>
+                        <strong>📄 Documento:</strong> ${data.value.sourceDocument}<br>
+                        <strong>Pregunta:</strong> ${data.value.question}<br>
+                        <strong>Respuesta:</strong> ${data.value.answer}<br>
+                        <small>Modelo: ${data.value.model} | Deployment: ${data.value.deploymentId || 'default'} | ${new Date(data.value.timestamp).toLocaleString()}</small>
                     `;
                     responsesDiv.insertBefore(responseDiv, responsesDiv.firstChild);
                 } else {
@@ -665,8 +801,11 @@
             }
         });
 
-        // Load PDF list on page load
+        // Initialize application on page load
         document.addEventListener('DOMContentLoaded', function() {
+            // Load available models first
+            loadAvailableModels();
+            // Load PDF list
             loadPDFList();
         });
     </script>
