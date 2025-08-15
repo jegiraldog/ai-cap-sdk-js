@@ -183,6 +183,8 @@ Pregunta: {{?question}}`
       baseParams = { temperature: 0.7, max_tokens: 800, top_p: 0.9, frequency_penalty: 0.0, presence_penalty: 0.0 };
     } else if (lowerName.includes('gpt-4')) {
       baseParams = { temperature: 0.7, max_tokens: 1000, top_p: 0.9, frequency_penalty: 0.0, presence_penalty: 0.0 };
+    } else if (lowerName.includes('gpt-5')) {
+      baseParams = { temperature: 1, max_completion_tokens: 1000, frequency_penalty: 0.0, presence_penalty: 0.0 };
     } else if (lowerName.includes('gpt-3.5')) {
       baseParams = { temperature: 0.8, max_tokens: 800, top_p: 0.9, frequency_penalty: 0.0, presence_penalty: 0.0 };
     } else if (lowerName.includes('claude')) {
