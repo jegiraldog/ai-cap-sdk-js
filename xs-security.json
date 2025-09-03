@@ -1,0 +1,21 @@
+{
+  "xsappname": "ai-cap-sdk",
+  "tenant-mode": "dedicated",
+  "description": "Security descriptor for AI CAP SDK - Dev Mode",
+  "scopes": [
+    {
+      "name": "uaa.user",
+      "description": "UAA"
+    }
+  ],
+  "attributes": [],
+  "role-templates": [
+    {
+      "name": "Token_Exchange",
+      "description": "UAA Token Exchange",
+      "scope-references": [
+        "uaa.user"
+      ]
+    }
+  ]
+}

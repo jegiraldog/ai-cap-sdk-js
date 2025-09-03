@@ -5,6 +5,120 @@ const path = require('path');
 const PDFProcessor = require('./pdf-processor');
 const PDFStorage = require('./pdf-storage');
 
+// ========================================
+// STARTUP LOGGING FOR CLOUD FOUNDRY DEBUG
+// ========================================
+console.log('🚀 AI Service module loading...');
+console.log('📍 Current timestamp:', new Date().toISOString());
+console.log('📍 Node.js version:', process.version);
+console.log('📍 Environment check:');
+console.log('   - NODE_ENV:', process.env.NODE_ENV);
+console.log('   - VCAP_APPLICATION exists:', !!process.env.VCAP_APPLICATION);
+console.log('   - VCAP_SERVICES exists:', !!process.env.VCAP_SERVICES);
+
+// Log current AI Core environment variables (before any configuration)
+console.log('📍 Current AI Core env vars (before config):');
+console.log('   - AICORE_CLIENT_ID:', process.env.AICORE_CLIENT_ID ? '[SET]' : '[NOT SET]');
+console.log('   - AICORE_CLIENT_SECRET:', process.env.AICORE_CLIENT_SECRET ? '[SET]' : '[NOT SET]');
+console.log('   - AICORE_AUTH_URL:', process.env.AICORE_AUTH_URL ? '[SET]' : '[NOT SET]');
+console.log('   - AICORE_API_URL:', process.env.AICORE_API_URL ? '[SET]' : '[NOT SET]');
+console.log('   - AICORE_RESOURCE_GROUP:', process.env.AICORE_RESOURCE_GROUP || '[NOT SET]');
+
+/**
+ * Configure AI Core credentials from VCAP_SERVICES for Cloud Foundry deployment
+ * This function only runs in Cloud Foundry and doesn't affect local development
+ */
+function configureCloudFoundryCredentials() {
+  console.log('🔧 Starting credential configuration function...');
+  
+  // Only run in Cloud Foundry environment
+  if (process.env.VCAP_SERVICES) {
+    console.log('✅ VCAP_SERVICES found, parsing JSON...');
+    
+    try {
+      const vcapServices = JSON.parse(process.env.VCAP_SERVICES);
+      console.log('✅ VCAP_SERVICES parsed successfully');
+      console.log('📋 Available service types:', Object.keys(vcapServices));
+      
+      // Check for aicore service
+      if (vcapServices.aicore) {
+        console.log('✅ aicore service found in VCAP_SERVICES');
+        console.log('📋 Number of aicore instances:', vcapServices.aicore.length);
+        
+        const aiCoreService = vcapServices.aicore[0]?.credentials;
+        
+        if (aiCoreService) {
+          console.log('✅ AI Core credentials found');
+          console.log('📋 Available credential keys:', Object.keys(aiCoreService));
+          
+          // Log credential structure (without sensitive values)
+          console.log('📋 Credential structure:');
+          console.log('   - clientid:', aiCoreService.clientid ? '[PRESENT]' : '[MISSING]');
+          console.log('   - clientsecret:', aiCoreService.clientsecret ? '[PRESENT]' : '[MISSING]');
+          console.log('   - url:', aiCoreService.url ? '[PRESENT]' : '[MISSING]');
+          console.log('   - serviceurls:', aiCoreService.serviceurls ? '[PRESENT]' : '[MISSING]');
+          
+          if (aiCoreService.serviceurls) {
+            console.log('📋 Service URLs structure:', Object.keys(aiCoreService.serviceurls));
+            console.log('   - AI_API_URL:', aiCoreService.serviceurls.AI_API_URL ? '[PRESENT]' : '[MISSING]');
+          }
+          
+          // Configure environment variables that the SAP AI SDK expects
+          console.log('🔧 Setting AI Core environment variables...');
+          process.env.AICORE_CLIENT_ID = aiCoreService.clientid;
+          process.env.AICORE_CLIENT_SECRET = aiCoreService.clientsecret;
+          process.env.AICORE_AUTH_URL = aiCoreService.url;
+          process.env.AICORE_API_URL = aiCoreService.serviceurls.AI_API_URL;
+          
+          // Set default resource group if not already configured
+          if (!process.env.AICORE_RESOURCE_GROUP) {
+            process.env.AICORE_RESOURCE_GROUP = 'default';
+            console.log('🔧 Set default resource group: default');
+          }
+          
+          console.log('✅ AI Core credentials configured from VCAP_SERVICES for Cloud Foundry');
+          
+          // Verify configuration
+          console.log('🔍 Verification - AI Core env vars (after config):');
+          console.log('   - AICORE_CLIENT_ID:', process.env.AICORE_CLIENT_ID ? '[SET]' : '[NOT SET]');
+          console.log('   - AICORE_CLIENT_SECRET:', process.env.AICORE_CLIENT_SECRET ? '[SET]' : '[NOT SET]');
+          console.log('   - AICORE_AUTH_URL:', process.env.AICORE_AUTH_URL ? '[SET]' : '[NOT SET]');
+          console.log('   - AICORE_API_URL:', process.env.AICORE_API_URL ? '[SET]' : '[NOT SET]');
+          console.log('   - AICORE_RESOURCE_GROUP:', process.env.AICORE_RESOURCE_GROUP || '[NOT SET]');
+          
+        } else {
+          console.error('❌ AI Core service found but no credentials available');
+          console.log('📋 aicore[0] structure:', vcapServices.aicore[0] ? Object.keys(vcapServices.aicore[0]) : 'null');
+        }
+      } else {
+        console.error('❌ No aicore service found in VCAP_SERVICES');
+        console.log('📋 Available services:', Object.keys(vcapServices));
+        
+        // Log full VCAP_SERVICES structure (without sensitive data)
+        console.log('📋 Full VCAP_SERVICES structure:');
+        for (const [serviceName, instances] of Object.entries(vcapServices)) {
+          console.log(`   - ${serviceName}: ${instances.length} instance(s)`);
+          instances.forEach((instance, index) => {
+            console.log(`     [${index}] name: ${instance.name || 'unnamed'}, plan: ${instance.plan || 'unknown'}`);
+          });
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error parsing VCAP_SERVICES JSON:', error.message);
+      console.error('❌ VCAP_SERVICES content (first 500 chars):', process.env.VCAP_SERVICES?.substring(0, 500));
+    }
+  } else {
+    console.log('ℹ️ No VCAP_SERVICES found - running in local environment');
+  }
+  
+  console.log('🔧 Credential configuration function completed');
+}
+
+// Configure credentials for Cloud Foundry deployment
+console.log('🔧 Calling configureCloudFoundryCredentials...');
+configureCloudFoundryCredentials();
+console.log('🔧 configureCloudFoundryCredentials call completed');
+
 /**
  * AI Service using SAP AI SDK for Orchestration with PDF Processing
  * Uses real deployments from SAP AI Core - NO hardcoded models
@@ -50,7 +164,18 @@ module.exports = async (srv) => {
   // Function to get real available deployments from SAP AI Core
   async function getRealAvailableDeployments() {
     try {
-      console.log('Fetching available deployments from SAP AI Core...');
+      console.log('🔍 Fetching available deployments from SAP AI Core...');
+      console.log('🔍 Using resource group:', RESOURCE_GROUP);
+      
+      // Log current authentication configuration before API call
+      console.log('🔍 Authentication check before API call:');
+      console.log('   - AICORE_CLIENT_ID:', process.env.AICORE_CLIENT_ID ? '[SET]' : '[NOT SET]');
+      console.log('   - AICORE_CLIENT_SECRET:', process.env.AICORE_CLIENT_SECRET ? '[SET]' : '[NOT SET]');
+      console.log('   - AICORE_AUTH_URL:', process.env.AICORE_AUTH_URL || '[NOT SET]');
+      console.log('   - AICORE_API_URL:', process.env.AICORE_API_URL || '[NOT SET]');
+      console.log('   - AICORE_RESOURCE_GROUP:', process.env.AICORE_RESOURCE_GROUP || '[NOT SET]');
+      
+      console.log('🔍 Making API call to DeploymentApi.deploymentQuery...');
       
       // Get all RUNNING deployments
       const response = await DeploymentApi.deploymentQuery(
@@ -58,6 +183,7 @@ module.exports = async (srv) => {
         { 'AI-Resource-Group': RESOURCE_GROUP }
       ).execute();
       
+      console.log('✅ API call successful - processing response...');
       const deployments = response.resources || []; // Use .resources based on test results
       console.log(`Found ${deployments.length} RUNNING deployments`);
       
@@ -113,7 +239,31 @@ module.exports = async (srv) => {
       return availableModels;
 
     } catch (error) {
-      console.error('Error fetching deployments from SAP AI Core:', error);
+      console.error('❌ Error fetching deployments from SAP AI Core:');
+      console.error('   - Error message:', error.message);
+      console.error('   - Error code:', error.code || 'N/A');
+      console.error('   - Error status:', error.status || 'N/A');
+      console.error('   - Error response:', error.response?.data || 'N/A');
+      
+      // Log additional error details if available
+      if (error.response) {
+        console.error('   - Response status:', error.response.status);
+        console.error('   - Response headers:', error.response.headers);
+        console.error('   - Response data:', JSON.stringify(error.response.data, null, 2));
+      }
+      
+      // Check if it's an authentication error
+      if (error.status === 401 || error.code === 401 || (error.response && error.response.status === 401)) {
+        console.error('🔍 AUTHENTICATION ERROR DETECTED:');
+        console.error('   This indicates the AI Core credentials are not working properly');
+        console.error('   Possible causes:');
+        console.error('   1. Invalid client credentials (clientid/clientsecret)');
+        console.error('   2. Wrong authentication URL');
+        console.error('   3. Expired or revoked service key');
+        console.error('   4. Incorrect resource group permissions');
+        console.error('   5. Service binding issues in Cloud Foundry');
+      }
+      
       throw error;
     }
   }

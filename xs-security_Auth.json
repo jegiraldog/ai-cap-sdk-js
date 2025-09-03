@@ -1,0 +1,65 @@
+{
+  "xsappname": "ai-cap-sdk",
+  "tenant-mode": "dedicated",
+  "description": "Security descriptor for AI CAP SDK",
+  "scopes": [
+    {
+      "name": "uaa.user",
+      "description": "UAA"
+    },
+    {
+      "name": "$XSAPPNAME.User",
+      "description": "AI CAP SDK User"
+    },
+    {
+      "name": "$XSAPPNAME.Admin", 
+      "description": "AI CAP SDK Admin"
+    }
+  ],
+  "attributes": [],
+  "role-templates": [
+    {
+      "name": "Token_Exchange",
+      "description": "UAA Token Exchange",
+      "scope-references": [
+        "uaa.user"
+      ]
+    },
+    {
+      "name": "User",
+      "description": "AI CAP SDK User Role",
+      "scope-references": [
+        "$XSAPPNAME.User",
+        "uaa.user"
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "AI CAP SDK Admin Role", 
+      "scope-references": [
+        "$XSAPPNAME.Admin",
+        "$XSAPPNAME.User",
+        "uaa.user"
+      ]
+    }
+  ],
+  "role-collections": [
+    {
+      "name": "AI_CAP_SDK_User",
+      "description": "AI CAP SDK User Collection",
+      "role-template-references": [
+        "$XSAPPNAME.User",
+        "$XSAPPNAME.Token_Exchange"
+      ]
+    },
+    {
+      "name": "AI_CAP_SDK_Admin", 
+      "description": "AI CAP SDK Admin Collection",
+      "role-template-references": [
+        "$XSAPPNAME.Admin",
+        "$XSAPPNAME.User", 
+        "$XSAPPNAME.Token_Exchange"
+      ]
+    }
+  ]
+}

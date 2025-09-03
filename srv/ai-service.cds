@@ -1,5 +1,6 @@
 using { managed } from '@sap/cds/common';
 
+@requires: 'any'
 service AIService {
   
   // Get Available Models from SAP AI Core

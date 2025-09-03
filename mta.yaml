@@ -1,0 +1,50 @@
+_schema-version: "3.1"
+ID: ai-cap-sdk
+description: AI CAP SDK with Chat and PDF Analysis
+version: 1.0.0
+
+modules:
+- name: ai-cap-sdk-srv
+  type: nodejs
+  path: .
+  provides:
+  - name: srv-api
+    properties:
+      srv-url: ${default-url}
+  parameters:
+    buildpack: nodejs_buildpack
+    memory: 512M
+    disk-quota: 1024M
+  build-parameters:
+    builder: npm-ci
+  requires:
+  - name: ai-cap-sdk-auth
+  - name: ai-cap-sdk-db
+  - name: ai-cap-sdk-destination
+  - name: ai-cap-sdk-aicore
+
+resources:
+- name: ai-cap-sdk-auth
+  type: org.cloudfoundry.managed-service
+  parameters:
+    service: xsuaa
+    service-plan: application
+    path: ./xs-security.json
+
+- name: ai-cap-sdk-db
+  type: org.cloudfoundry.managed-service
+  parameters:
+    service: hana
+    service-plan: hdi-shared
+
+- name: ai-cap-sdk-destination
+  type: org.cloudfoundry.managed-service
+  parameters:
+    service: destination
+    service-plan: lite
+
+- name: ai-cap-sdk-aicore
+  type: org.cloudfoundry.managed-service
+  parameters:
+    service: aicore
+    service-plan: extended
