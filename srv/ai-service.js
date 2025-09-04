@@ -4,47 +4,9 @@ const PDFProcessor = require('./pdf-processor');
 const PDFStorage = require('./pdf-storage');
 
 /**
- * Configure AI Core credentials from VCAP_SERVICES for Cloud Foundry deployment
- */
-function configureCloudFoundryCredentials() {
-  if (process.env.VCAP_SERVICES) {
-    try {
-      const vcapServices = JSON.parse(process.env.VCAP_SERVICES);
-      
-      if (vcapServices.aicore) {
-        const aiCoreService = vcapServices.aicore[0]?.credentials;
-        
-        if (aiCoreService) {
-          // Configure environment variables that the SAP AI SDK expects
-          process.env.AICORE_CLIENT_ID = aiCoreService.clientid;
-          process.env.AICORE_CLIENT_SECRET = aiCoreService.clientsecret;
-          process.env.AICORE_AUTH_URL = aiCoreService.url;
-          process.env.AICORE_API_URL = aiCoreService.serviceurls.AI_API_URL;
-          
-          // Set default resource group if not already configured
-          if (!process.env.AICORE_RESOURCE_GROUP) {
-            process.env.AICORE_RESOURCE_GROUP = 'default';
-          }
-          
-          console.log('✅ AI Core credentials configured from VCAP_SERVICES');
-        } else {
-          console.error('❌ AI Core service found but no credentials available');
-        }
-      } else {
-        console.error('❌ No aicore service found in VCAP_SERVICES');
-      }
-    } catch (error) {
-      console.error('❌ Error parsing VCAP_SERVICES JSON:', error.message);
-    }
-  }
-}
-
-// Configure credentials for Cloud Foundry deployment
-configureCloudFoundryCredentials();
-
-/**
  * AI Service using SAP AI SDK for Orchestration with PDF Processing
  * Uses real deployments from SAP AI Core - NO hardcoded models
+ * Credentials are automatically loaded from default-env.json by CF
  */
 module.exports = async (srv) => {
   
