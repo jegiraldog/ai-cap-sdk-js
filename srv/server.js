@@ -5,6 +5,9 @@ const path = require('path');
 const PDFProcessor = require('./pdf-processor');
 const PDFStorage = require('./pdf-storage');
 
+// Import OData V2 Adapter
+const odataV2 = require('@cap-js-community/odata-v2-adapter');
+
 dotenv.config();
 
 // Initialize PDF processing modules
@@ -165,4 +168,43 @@ cds.on('bootstrap', (app) => {
       });
     }
   });
+});
+
+// Configure OData V2 Adapter after CDS is served
+cds.on('served', (services) => {
+  const app = cds.app;
+  
+  // Get the AI service specifically (service name is 'AIService')
+  const aiService = services['AIService'];
+  
+  if (aiService) {
+    // Configure OData V2 Adapter
+    const v2Adapter = odataV2({
+      services: { ai: aiService },
+      model: cds.model,
+      path: '/odata/v2'
+    });
+    
+    app.use('/odata/v2', v2Adapter);
+    
+    console.log('🚀 AI CAP SDK Services Started:');
+    console.log('   📊 OData V4: /odata/v4/ai/');
+    console.log('   📊 OData V2: /odata/v2/ai/');
+    console.log('   📤 File Upload: /upload-pdf');
+    console.log('   ✅ OData V2 Adapter configured for AIService');
+  } else {
+    console.warn('⚠️  AI service not found in served services:', Object.keys(services));
+    
+    // Fallback configuration with all services
+    app.use('/odata/v2', odataV2({
+      services: services,
+      model: cds.model,
+      path: '/odata/v2'
+    }));
+    
+    console.log('🚀 AI CAP SDK Services Started (fallback):');
+    console.log('   📊 OData V4: /odata/v4/ai/');
+    console.log('   📊 OData V2: /odata/v2/');
+    console.log('   📤 File Upload: /upload-pdf');
+  }
 });

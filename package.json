@@ -9,6 +9,7 @@
     "@sap-ai-sdk/ai-api": "^1.17.0",
     "@sap-ai-sdk/orchestration": "^1.17.0",
     "@sap/cds": "^9",
+    "@cap-js-community/odata-v2-adapter": "^1",
     "dotenv": "^17.2.1",
     "express": "^4",
     "fs-extra": "^11.3.1",
