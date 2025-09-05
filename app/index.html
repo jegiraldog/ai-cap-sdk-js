@@ -337,11 +337,10 @@
                 updateModelStatus('Cargando modelos disponibles...', 'loading');
                 
                 const response = await fetch('/odata/v4/ai/getAvailableModels', {
-                    method: 'POST',
+                    method: 'GET',
                     headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({})
+                        'Accept': 'application/json',
+                    }
                 });
 
                 const data = await response.json();

@@ -186,8 +186,8 @@ Pregunta: {{?question}}`
     return baseParams;
   }
 
-  // Get Available Models endpoint
-  srv.on('getAvailableModels', async (req) => {
+  // Get Available Models entity - READ handler
+  srv.on('READ', 'getAvailableModels', async (req) => {
     try {
       console.log('Fetching available AI models from SAP AI Core...');
       

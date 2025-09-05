@@ -3,9 +3,9 @@ using { managed } from '@sap/cds/common';
 @requires: 'any'
 service AIService {
   
-  // Get Available Models from SAP AI Core
-  action getAvailableModels() returns array of {
-    id: String;
+  // Get Available Models from SAP AI Core (Read-only entity)
+  @readonly entity getAvailableModels {
+    key id: String;
     name: String;
     modelName: String;
     modelVersion: String;
@@ -15,7 +15,7 @@ service AIService {
     scenarioId: String;
     createdAt: String;
     url: String;
-  };
+  }
 
   // AI Question-Answer Action with Dynamic Model Selection
   action askQuestion(question: String(1000), selectedModel: String(255)) returns {
