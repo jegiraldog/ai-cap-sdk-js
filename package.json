@@ -24,6 +24,9 @@
     "@cap-js/sqlite": "^2"
   },
   "scripts": {
-    "start": "cds-serve"
+    "start": "cds-serve",
+    "default_env": "cf default-env sap-ai-ocr-invoice-service-srv",
+    "default_env_install": "cf install-plugin DefaultEnv",
+    "kill_cds_port": "kill -9 $(lsof -t -i:4004)"
   }
 }

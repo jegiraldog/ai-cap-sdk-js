@@ -392,6 +392,12 @@ Pregunta: {{?question}}`
       let response, aiResponse, modelUsed;
 
       if (selectedModel) {
+        // Ensure we have deployments loaded (same as askQuestion endpoint)
+        if (availableDeployments.length === 0) {
+          console.log('Loading deployments for PDF model selection...');
+          availableDeployments = await getRealAvailableDeployments();
+        }
+        
         // Use dynamic model selection for PDF analysis
         const pdfOrchestrationClient = createOrchestrationClient(selectedModel, 'pdf');
         
@@ -410,8 +416,20 @@ Pregunta: {{?question}}`
         modelUsed = deployment ? deployment.modelName : selectedModel;
         
       } else {
-        // Fallback: use createOrchestrationClient for PDF analysis
-        const pdfOrchestrationClient = createOrchestrationClient('gpt-4o', 'pdf');
+        // Fallback: ensure we have deployments loaded and use the first available
+        if (availableDeployments.length === 0) {
+          console.log('Loading deployments for PDF fallback...');
+          availableDeployments = await getRealAvailableDeployments();
+        }
+        
+        if (availableDeployments.length === 0) {
+          req.error(500, 'No available AI deployments found');
+          return;
+        }
+        
+        // Use the first available deployment as fallback
+        const fallbackDeployment = availableDeployments[0];
+        const pdfOrchestrationClient = createOrchestrationClient(fallbackDeployment.id, 'pdf');
 
         response = await pdfOrchestrationClient.chatCompletion({
           inputParams: {
@@ -422,7 +440,7 @@ Pregunta: {{?question}}`
         });
         
         aiResponse = response.getContent();
-        modelUsed = 'gpt-4o';
+        modelUsed = fallbackDeployment.modelName;
       }
 
       console.log(`PDF AI Response: ${aiResponse}`);
