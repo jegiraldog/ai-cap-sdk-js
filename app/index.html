@@ -461,18 +461,28 @@
             
             if (!question) return;
             
+            const selectedModel = getSelectedModel();
+            
+            // Validate model selection
+            if (!selectedModel) {
+                const responsesDiv = document.getElementById('chat-responses');
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'response error';
+                errorDiv.innerHTML = `<strong>Error:</strong> Seleccione un Modelo AI`;
+                responsesDiv.insertBefore(errorDiv, responsesDiv.firstChild);
+                return;
+            }
+            
             const responsesDiv = document.getElementById('chat-responses');
             const button = event.target;
-            const selectedModel = getSelectedModel();
             
             // Show loading state
             button.disabled = true;
             button.textContent = 'Procesando...';
             
-            const modelInfo = selectedModel ? `con modelo seleccionado` : `con modelo por defecto`;
             const loadingDiv = document.createElement('div');
             loadingDiv.className = 'response loading';
-            loadingDiv.innerHTML = `<strong>Pregunta:</strong> ${question}<br><em>Esperando respuesta de AI ${modelInfo}...</em>`;
+            loadingDiv.innerHTML = `<strong>Pregunta:</strong> ${question}<br><em>Esperando respuesta de AI con modelo seleccionado...</em>`;
             responsesDiv.insertBefore(loadingDiv, responsesDiv.firstChild);
             
             try {
@@ -705,18 +715,28 @@
             
             if (!question) return;
             
+            const selectedModel = getSelectedModel();
+            
+            // Validate model selection
+            if (!selectedModel) {
+                const responsesDiv = document.getElementById('pdf-responses');
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'response error';
+                errorDiv.innerHTML = `<strong>Error:</strong> Seleccione un Modelo AI`;
+                responsesDiv.insertBefore(errorDiv, responsesDiv.firstChild);
+                return;
+            }
+            
             const responsesDiv = document.getElementById('pdf-responses');
             const button = event.target;
-            const selectedModel = getSelectedModel();
             
             // Show loading state
             button.disabled = true;
             button.textContent = 'Procesando...';
             
-            const modelInfo = selectedModel ? `con modelo seleccionado` : `con modelo por defecto`;
             const loadingDiv = document.createElement('div');
             loadingDiv.className = 'response loading';
-            loadingDiv.innerHTML = `<strong>Pregunta sobre ${currentPDF}:</strong> ${question}<br><em>Analizando PDF ${modelInfo}...</em>`;
+            loadingDiv.innerHTML = `<strong>Pregunta sobre ${currentPDF}:</strong> ${question}<br><em>Analizando PDF con modelo seleccionado...</em>`;
             responsesDiv.insertBefore(loadingDiv, responsesDiv.firstChild);
             
             try {
