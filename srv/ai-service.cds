@@ -54,7 +54,7 @@ service AIService {
     timestamp: String;
   };
   
-  action askAboutPDF(question: String(1000), fileName: String(255), selectedModel: String(255), pdfBase64: String) returns {
+  action askAboutPDF(question: String(1000), fileName: String(255), selectedModel: String(255), pdfText: String) returns {
     question: String;
     answer: String;
     sourceDocument: String;

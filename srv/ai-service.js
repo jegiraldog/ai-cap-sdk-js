@@ -377,14 +377,14 @@ Pregunta: {{?question}}`
       let question = req.data.question;
       let fileName = req.data.fileName;
       let selectedModel = req.data.selectedModel;
-      let pdfBase64 = req.data.pdfBase64;
+      let pdfText = req.data.pdfText;
       
       // Handle potential parameter structure issues
       if (!question && req.data.parameters) {
         question = req.data.parameters.question;
         fileName = req.data.parameters.fileName;
         selectedModel = req.data.parameters.selectedModel;
-        pdfBase64 = req.data.parameters.pdfBase64;
+        pdfText = req.data.parameters.pdfText;
       }
       
       // Handle URL parameters if they exist
@@ -392,15 +392,15 @@ Pregunta: {{?question}}`
         question = req.query.question;
         fileName = req.query.fileName;
         selectedModel = req.query.selectedModel;
-        pdfBase64 = req.query.pdfBase64;
+        pdfText = req.query.pdfText;
       }
       
       console.log('DEBUG - Extracted parameters:', {
         question: question ? question.substring(0, 50) + '...' : 'MISSING',
         fileName: fileName || 'MISSING',
         selectedModel: selectedModel || 'not provided',
-        hasPdfBase64: !!pdfBase64,
-        pdfBase64Length: pdfBase64 ? pdfBase64.length : 0,
+        hasPdfText: !!pdfText,
+        pdfTextLength: pdfText ? pdfText.length : 0,
         reqDataKeys: Object.keys(req.data || {}),
         reqQueryKeys: Object.keys(req.query || {})
       });
@@ -423,43 +423,40 @@ Pregunta: {{?question}}`
         return;
       }
       
-      // Special handling for fileName - allow empty if pdfBase64 is provided
-      if (fileName === '' && !pdfBase64) {
-        console.error('FileName parameter is empty and no pdfBase64 provided');
-        req.error(400, 'fileName parameter is required when pdfBase64 is not provided');
+      // Special handling for fileName - allow empty if pdfText is provided
+      if (fileName === '' && !pdfText) {
+        console.error('FileName parameter is empty and no pdfText provided');
+        req.error(400, 'fileName parameter is required when pdfText is not provided');
         return;
       }
       
-      // Generate temporary fileName if empty but pdfBase64 is provided
-      if (fileName === '' && pdfBase64) {
+      // Generate temporary fileName if empty but pdfText is provided
+      if (fileName === '' && pdfText) {
         fileName = `temp_pdf_${Date.now()}.pdf`;
-        console.log('Generated temporary fileName for base64 processing:', fileName);
+        console.log('Generated temporary fileName for text processing:', fileName);
       }
 
-      console.log(`Processing PDF question: ${question} for file: ${fileName} with model: ${selectedModel || 'default'} ${pdfBase64 ? '(using base64)' : '(using storage)'}`);
+      console.log(`Processing PDF question: ${question} for file: ${fileName} with model: ${selectedModel || 'default'} ${pdfText ? '(using extracted text)' : '(using storage)'}`);
 
       let pdfContent;
       let processingMode;
 
-      // Determine processing mode: base64 or storage
-      if (pdfBase64) {
-        // Mode 1: Process PDF from base64 string
-        console.log('Processing PDF from base64 string...');
-        processingMode = 'base64';
+      // Determine processing mode: extracted text or storage
+      if (pdfText) {
+        // Mode 1: Use pre-extracted text directly (most efficient)
+        console.log('Using pre-extracted PDF text...');
+        processingMode = 'extracted_text';
         
-        const extractedData = await pdfProcessor.extractTextFromBase64(pdfBase64);
-        
-        if (!extractedData.success) {
-          req.error(400, `PDF base64 processing failed: ${extractedData.error}`);
-          return;
-        }
+        const wordCount = pdfText.split(/\s+/).filter(word => word.length > 0).length;
         
         pdfContent = {
-          text: extractedData.text,
-          wordCount: extractedData.wordCount,
-          pages: extractedData.pages,
-          source: 'base64'
+          text: pdfText,
+          wordCount: wordCount,
+          pages: Math.ceil(wordCount / 250), // Estimate pages based on ~250 words per page
+          source: 'extracted_text'
         };
+        
+        console.log(`✅ Using extracted text - ${wordCount} words, ~${pdfContent.pages} pages`);
         
       } else {
         // Mode 2: Get PDF content from storage (original behavior)
@@ -468,7 +465,7 @@ Pregunta: {{?question}}`
         
         pdfContent = pdfStorage.getPDFContent(fileName);
         if (!pdfContent) {
-          req.error(404, 'PDF content not found. Please process the PDF first or provide pdfBase64 parameter.');
+          req.error(404, 'PDF content not found. Please process the PDF first or provide pdfText parameter.');
           return;
         }
         pdfContent.source = 'storage';
