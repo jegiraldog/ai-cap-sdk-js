@@ -25,7 +25,7 @@
   },
   "scripts": {
     "start": "cds-serve",
-    "default_env": "cf default-env sap-ai-ocr-invoice-service-srv",
+    "default_env": "cf default-env ai-cap-sdk-srv",
     "default_env_install": "cf install-plugin DefaultEnv",
     "kill_cds_port": "kill -9 $(lsof -t -i:4004)"
   }

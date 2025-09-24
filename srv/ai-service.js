@@ -370,23 +370,108 @@ Pregunta: {{?question}}`
     }
   });
 
-  // Ask about PDF endpoint with dynamic model selection
+  // Ask about PDF endpoint with dynamic model selection and base64 support
   srv.on('askAboutPDF', async (req) => {
     try {
-      const { question, fileName, selectedModel } = req.data;
+      // Extract parameters with fallback handling
+      let question = req.data.question;
+      let fileName = req.data.fileName;
+      let selectedModel = req.data.selectedModel;
+      let pdfBase64 = req.data.pdfBase64;
       
-      if (!question || !fileName) {
-        req.error(400, 'question and fileName parameters are required');
+      // Handle potential parameter structure issues
+      if (!question && req.data.parameters) {
+        question = req.data.parameters.question;
+        fileName = req.data.parameters.fileName;
+        selectedModel = req.data.parameters.selectedModel;
+        pdfBase64 = req.data.parameters.pdfBase64;
+      }
+      
+      // Handle URL parameters if they exist
+      if (!question && req.query) {
+        question = req.query.question;
+        fileName = req.query.fileName;
+        selectedModel = req.query.selectedModel;
+        pdfBase64 = req.query.pdfBase64;
+      }
+      
+      console.log('DEBUG - Extracted parameters:', {
+        question: question ? question.substring(0, 50) + '...' : 'MISSING',
+        fileName: fileName || 'MISSING',
+        selectedModel: selectedModel || 'not provided',
+        hasPdfBase64: !!pdfBase64,
+        pdfBase64Length: pdfBase64 ? pdfBase64.length : 0,
+        reqDataKeys: Object.keys(req.data || {}),
+        reqQueryKeys: Object.keys(req.query || {})
+      });
+      
+      // Validate required parameters with more lenient checking
+      if (!question || question === null || question === undefined) {
+        console.error('Invalid or missing question parameter:', { question, type: typeof question });
+        req.error(400, 'question parameter is required');
         return;
       }
-
-      console.log(`Processing PDF question: ${question} for file: ${fileName} with model: ${selectedModel || 'default'}`);
-
-      // Get PDF content from storage
-      const pdfContent = pdfStorage.getPDFContent(fileName);
-      if (!pdfContent) {
-        req.error(404, 'PDF content not found. Please process the PDF first.');
+      
+      // Convert to strings if they aren't already
+      question = String(question || '').trim();
+      fileName = String(fileName || '').trim();
+      
+      // Final validation after conversion
+      if (question === '') {
+        console.error('Question parameter is empty after trimming');
+        req.error(400, 'question parameter cannot be empty');
         return;
+      }
+      
+      // Special handling for fileName - allow empty if pdfBase64 is provided
+      if (fileName === '' && !pdfBase64) {
+        console.error('FileName parameter is empty and no pdfBase64 provided');
+        req.error(400, 'fileName parameter is required when pdfBase64 is not provided');
+        return;
+      }
+      
+      // Generate temporary fileName if empty but pdfBase64 is provided
+      if (fileName === '' && pdfBase64) {
+        fileName = `temp_pdf_${Date.now()}.pdf`;
+        console.log('Generated temporary fileName for base64 processing:', fileName);
+      }
+
+      console.log(`Processing PDF question: ${question} for file: ${fileName} with model: ${selectedModel || 'default'} ${pdfBase64 ? '(using base64)' : '(using storage)'}`);
+
+      let pdfContent;
+      let processingMode;
+
+      // Determine processing mode: base64 or storage
+      if (pdfBase64) {
+        // Mode 1: Process PDF from base64 string
+        console.log('Processing PDF from base64 string...');
+        processingMode = 'base64';
+        
+        const extractedData = await pdfProcessor.extractTextFromBase64(pdfBase64);
+        
+        if (!extractedData.success) {
+          req.error(400, `PDF base64 processing failed: ${extractedData.error}`);
+          return;
+        }
+        
+        pdfContent = {
+          text: extractedData.text,
+          wordCount: extractedData.wordCount,
+          pages: extractedData.pages,
+          source: 'base64'
+        };
+        
+      } else {
+        // Mode 2: Get PDF content from storage (original behavior)
+        console.log('Getting PDF content from storage...');
+        processingMode = 'storage';
+        
+        pdfContent = pdfStorage.getPDFContent(fileName);
+        if (!pdfContent) {
+          req.error(404, 'PDF content not found. Please process the PDF first or provide pdfBase64 parameter.');
+          return;
+        }
+        pdfContent.source = 'storage';
       }
 
       let response, aiResponse, modelUsed;
@@ -453,6 +538,8 @@ Pregunta: {{?question}}`
           sourceDocument: fileName,
           model: modelUsed,
           deploymentId: selectedModel || 'default',
+          processingMode: processingMode,
+          wordCount: pdfContent.wordCount,
           timestamp: new Date().toISOString()
         }
       };

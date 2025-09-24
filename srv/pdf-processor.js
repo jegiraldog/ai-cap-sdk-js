@@ -59,6 +59,70 @@ class PDFProcessor {
   }
 
   /**
+   * Extract text from PDF base64 string
+   * @param {string} base64String - Base64 encoded PDF content
+   * @returns {Promise<Object>} Extracted text and metadata
+   */
+  async extractTextFromBase64(base64String) {
+    try {
+      // Validate base64 string
+      if (!base64String || typeof base64String !== 'string') {
+        throw new Error('Invalid base64 string provided');
+      }
+
+      // Remove data URL prefix if present (e.g., "data:application/pdf;base64,")
+      const cleanBase64 = base64String.replace(/^data:application\/pdf;base64,/, '');
+      
+      // Validate base64 format
+      if (!/^[A-Za-z0-9+/]*={0,2}$/.test(cleanBase64)) {
+        throw new Error('Invalid base64 format');
+      }
+
+      // Convert base64 to buffer
+      const dataBuffer = Buffer.from(cleanBase64, 'base64');
+      
+      // Validate minimum PDF size (PDF header is typically at least 100 bytes)
+      if (dataBuffer.length < 100) {
+        throw new Error('PDF data too small to be valid');
+      }
+
+      // Validate PDF header
+      const pdfHeader = dataBuffer.toString('ascii', 0, 4);
+      if (pdfHeader !== '%PDF') {
+        throw new Error('Invalid PDF format - missing PDF header');
+      }
+
+      // Extract text using pdf-parse
+      const data = await pdfParse(dataBuffer);
+      
+      return {
+        success: true,
+        text: data.text,
+        pages: data.numpages,
+        info: data.info,
+        wordCount: this.countWords(data.text),
+        metadata: {
+          title: data.info?.Title || 'Unknown',
+          author: data.info?.Author || 'Unknown',
+          subject: data.info?.Subject || '',
+          creator: data.info?.Creator || 'Unknown'
+        },
+        source: 'base64'
+      };
+    } catch (error) {
+      console.error('Error extracting text from PDF base64:', error);
+      return {
+        success: false,
+        error: error.message,
+        text: '',
+        pages: 0,
+        wordCount: 0,
+        source: 'base64'
+      };
+    }
+  }
+
+  /**
    * Count words in text
    * @param {string} text - Text to count words in
    * @returns {number} Word count
